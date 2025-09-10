@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Live Truck Tracking</title>
+    <link rel="stylesheet" href="/stylesheets/style.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+      integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw=="
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+      }
+      header {
+        background: #007bff;
+        color: white;
+        padding: 10px 20px;
+        font-size: 1.5rem;
+      }
+      #map {
+        flex-grow: 1;
+      }
+      #status {
+        padding: 10px 20px;
+        background: #f8f9fa;
+        border-top: 1px solid #ddd;
+      }
+      #timer-btn {
+        padding: 8px 16px;
+        background: #007bff;
+        color: white;
+        border: none;
+        cursor: pointer;
+        font-size: 1rem;
+        border-radius: 4px;
+      }
+      #timer-btn:disabled {
+        background: #6c757d;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <header>Live Truck Tracking</header>
+    <div id="map"></div>
+    <div id="status">
+      <button id="timer-btn">Start Timer</button>
+      <span id="notification"></span>
+    </div>
+
+    <script
+      src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
+      integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g=="
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    ></script>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script>
+      const sessionId = "<%= sessionId %>";
+      const socket = io();
+
+      const map = L.map("map").setView([34.0522, -118.2437], 10);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "Live Truck Tracking",
+      }).addTo(map);
+
+      // Create custom icons
+      const startIcon = L.icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+      });
+
+      const endIcon = L.icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+      });
+
+      const truckIcon = L.icon({
+        iconUrl: 'https://img.icons8.com/color/48/delivery-truck.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+        iconSize: [32, 32],
+        iconAnchor: [16, 32],
+        popupAnchor: [0, -32],
+        shadowSize: [41, 41]
+      });
+
+      let marker = null;
+      let startMarker = null;
+      let endMarker = null;
+      let pathLine = null;
+
+      socket.emit("join-session", { sessionId });
+
+      socket.on("receive-location", (data) => {
+        const { latitude, longitude } = data;
+        if (marker) {
+          marker.setLatLng([latitude, longitude]);
+        } else {
+          marker = L.marker([latitude, longitude], { icon: truckIcon })
+            .addTo(map)
+            .bindPopup(`<b>TRUCK LOCATION</b><br>Live tracking active`);
+        }
+        map.setView([latitude, longitude], 12);
+      });
+
+      const timerBtn = document.getElementById("timer-btn");
+      const notificationSpan = document.getElementById("notification");
+
+      timerBtn.addEventListener("click", () => {
+        socket.emit("start-timer", { sessionId });
+        timerBtn.disabled = true;
+        notificationSpan.textContent = "Timer started. Tracking live location...";
+      });
+
+      socket.on("timer-started", () => {
+        timerBtn.disabled = true;
+        notificationSpan.textContent = "Timer started. Tracking live location...";
+      });
+
+      socket.on("pickup-notification", (data) => {
+        notificationSpan.innerHTML = `Pickup completed. Track your shipment <a href="${data.link}">here</a>.`;
+      });
+    </script>
+  </body>
+</html>

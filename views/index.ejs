@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Realtime Location Tracker</title>
+    <title>Realtime Freight Shipment Tracker</title>
     <link rel="stylesheet" href="/stylesheets/style.css" />
     <link
       rel="stylesheet"
@@ -20,15 +20,164 @@
       rel="stylesheet"
       href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
     />
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+      }
+      #sidebar {
+        width: 350px;
+        background: #f8f9fa;
+        border-right: 1px solid #ddd;
+        overflow-y: auto;
+        padding: 20px;
+      }
+      #sidebar h2 {
+        margin-top: 0;
+        font-weight: 600;
+        font-size: 1.5rem;
+        margin-bottom: 15px;
+      }
+      #timeline {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      #timeline li {
+        padding: 15px 10px;
+        border-left: 3px solid #007bff;
+        margin-bottom: 15px;
+        background: white;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        cursor: default;
+      }
+      #timeline li:last-child {
+        margin-bottom: 0;
+      }
+      #timeline li .event-title {
+        font-weight: 700;
+        margin-bottom: 5px;
+      }
+      #timeline li .event-time {
+        font-size: 0.85rem;
+        color: #666;
+      }
+      #map-container {
+        flex-grow: 1;
+        position: relative;
+      }
+      #map {
+        height: 100%;
+        width: 100%;
+      }
+    </style>
   </head>
   <body>
-    <div>
-      <h1>Realtime Device Tracker</h1>
+    <div id="sidebar">
+      <h2>Great American Trucking</h2>
+      <select id="filter-carrier" style="margin-bottom: 15px; width: 100%; padding: 8px;">
+        <option value="all">All Carriers</option>
+        <option value="carrier">Carrier</option>
+        <option value="shipper">Shipper</option>
+      </select>
+
+      <!-- Driver Controls -->
+      <div id="driver-controls" style="margin-bottom: 20px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+        <h3>Driver Controls</h3>
+        <button id="create-shipment" style="width: 100%; padding: 8px; margin-bottom: 10px; background: #007bff; color: white; border: none; cursor: pointer;">Create New Shipment</button>
+        <input type="text" id="session-id" placeholder="Enter Session ID" style="width: 100%; padding: 8px; margin-bottom: 10px;">
+        <label for="start-point">Start Point:</label>
+        <select id="start-point" style="width: 100%; padding: 8px; margin-bottom: 10px;">
+          <option value="">Select Start Point</option>
+        </select>
+        <label for="end-point">End Point:</label>
+        <select id="end-point" style="width: 100%; padding: 8px; margin-bottom: 10px;">
+          <option value="">Select End Point</option>
+        </select>
+        <!-- <label for="speed">Speed (km/h):</label>
+        <input type="number" id="speed" value="60" style="width: 100%; padding: 8px; margin-bottom: 10px;" /> -->
+        <button id="start-timer" style="width: 100%; padding: 8px; margin-bottom: 10px; background: #28a745; color: white; border: none; cursor: pointer;">Start Timer (When Loaded)</button>
+        <button id="complete-pickup" style="width: 100%; padding: 8px; background: #ffc107; color: black; border: none; cursor: pointer;">Complete Pickup</button>
+      </div>
+
+      <!-- Notifications -->
+      <div id="notifications" style="margin-bottom: 20px; padding: 10px; background: #d4edda; border-radius: 4px; display: none;">
+        <h4>Notification</h4>
+        <p id="notification-text"></p>
+      </div>
+
+      <!-- Pickup Addresses -->
+      <div id="pickup-addresses" style="margin-bottom: 20px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+        <h3>Pickup Addresses</h3>
+        <ul id="address-list">
+          <li data-lat="34.0522" data-lng="-118.2437">Los Angeles, CA</li>
+          <li data-lat="37.7749" data-lng="-122.4194">San Francisco, CA</li>
+          <li data-lat="40.7128" data-lng="-74.0060">New York, NY</li>
+          <li data-lat="41.8781" data-lng="-87.6298">Chicago, IL</li>
+          <li data-lat="29.7604" data-lng="-95.3698">Houston, TX</li>
+          <li data-lat="33.4484" data-lng="-112.0740">Phoenix, AZ</li>
+          <li data-lat="39.7392" data-lng="-104.9903">Denver, CO</li>
+          <li data-lat="47.6062" data-lng="-122.3321">Seattle, WA</li>
+          <li data-lat="32.7767" data-lng="-96.7970">Dallas, TX</li>
+          <li data-lat="35.6762" data-lng="139.6503">Tokyo, Japan</li>
+          <li data-lat="51.5074" data-lng="-0.1278">London, UK</li>
+          <li data-lat="48.8566" data-lng="2.3522">Paris, France</li>
+          <li data-lat="55.7558" data-lng="37.6173">Moscow, Russia</li>
+          <li data-lat="39.9042" data-lng="116.4074">Beijing, China</li>
+          <li data-lat="19.4326" data-lng="-99.1332">Mexico City, Mexico</li>
+        </ul>
+      </div>
+
+      <ul id="timeline">
+        <li>
+          <div class="event-title">Tracking link sent to carrier</div>
+          <div class="event-time">Created at Jul 3, 2:45 AM</div>
+          <div class="event-type">Carrier</div>
+        </li>
+        <li>
+          <div class="event-title">In Transit</div>
+          <div class="event-time">Jul 3, 2:58 AM</div>
+          <div class="event-type">Carrier</div>
+        </li>
+        <li>
+          <div class="event-title">Pickup 1</div>
+          <div class="event-time">Jul 3, 3:00 AM</div>
+          <div class="event-location">Progress Way, Woodburn, OR 97071, USA</div>
+          <div class="event-type">Carrier</div>
+        </li>
+        <li>
+          <div class="event-title">Arrived</div>
+          <div class="event-time">Jul 3, 3:00 AM</div>
+          <div class="event-type">Carrier</div>
+        </li>
+        <li>
+          <div class="event-title">Departed</div>
+          <div class="event-time">Jul 3, 3:10 AM</div>
+          <div class="event-type">Carrier</div>
+        </li>
+        <li style="background: #e9f0ff; border-color: #0056b3;">
+          <div class="event-title">Last-known Location</div>
+          <div class="event-time">Jul 3, 10:17 AM</div>
+          <div class="event-location">1500 N Verdugo Rd, Glendale, CA 91208, USA</div>
+          <div class="event-type">Carrier</div>
+        </li>
+        <li>
+          <div class="event-title">Drop-off 1</div>
+          <div class="event-location">Andrita St, Los Angeles, CA 90065, USA</div>
+          <div class="event-type">Shipper</div>
+        </li>
+        <li>
+          <div class="event-title">Drop-off 2</div>
+          <div class="event-location">Abbot Kinney Blvd, Los Angeles, CA, USA</div>
+          <div class="event-type">Shipper</div>
+        </li>
+      </ul>
     </div>
-    <div id="map" style="height: 500px"></div>
-    <div id="location-data">
-      <h2>Location Data</h2>
-      <ul id="location-list"></ul>
+    <div id="map-container">
+      <div id="map"></div>
     </div>
 
     <script
