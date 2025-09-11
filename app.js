@@ -17,8 +17,10 @@ const shipments = {};
 const trackingSessions = {};
 
 // Helper to create tracking link
-const createTrackingLink = (sessionId) => {
-  return `http://localhost:3000/track/${sessionId}`;
+const createTrackingLink = (req, sessionId) => {
+  const protocol = req.protocol;
+  const host = req.get('host');
+  return `${protocol}://${host}/track/${sessionId}`;
 };
 
 // Serve main page
@@ -73,7 +75,7 @@ io.on("connection", function (socket) {
     const { sessionId } = data;
     if (trackingSessions[sessionId]) {
       trackingSessions[sessionId].pickupCompleted = true;
-      const link = createTrackingLink(sessionId);
+      const link = trackingSessions[sessionId].trackingLink;
       io.to(sessionId).emit("pickup-notification", { link });
       console.log(`Pickup completed for session ${sessionId}, notification sent`);
     }
@@ -104,12 +106,14 @@ app.post("/api/create-shipment", (req, res) => {
     status: "created",
     createdAt: new Date(),
   };
+  const trackingLink = createTrackingLink(req, sessionId);
   trackingSessions[sessionId] = {
     shipmentId,
     timerStarted: false,
     pickupCompleted: false,
+    trackingLink
   };
-  res.json({ shipmentId, sessionId, trackingLink: createTrackingLink(sessionId) });
+  res.json({ shipmentId, sessionId, trackingLink });
 });
 
 server.listen(3000, () => {
